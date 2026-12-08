@@ -281,7 +281,9 @@ mod tests {
                 .command(request(
                     "request-one",
                     0,
-                    crate::model::Command::Add { text: "pending".into() },
+                    crate::model::Command::Add {
+                        text: "pending".into(),
+                    },
                 ))
                 .await;
             assert_eq!(ack.error_code, Some(expected));
