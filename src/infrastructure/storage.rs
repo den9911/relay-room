@@ -1,9 +1,10 @@
-use crate::model::{valid_id, RoomData};
+use crate::{
+    model::{valid_id, RoomData},
+    ports::{Persistence, SaveError, SaveFuture, StorageStatus},
+};
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::{
-    future::Future,
-    pin::Pin,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
@@ -15,30 +16,6 @@ use tokio::sync::{mpsc, oneshot};
 const MAX_SAVED_BYTES: usize = 512 * 1024;
 pub const WRITE_QUEUE: usize = 32;
 pub type LoadedRooms = Vec<(String, RoomData)>;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SaveError {
-    Busy,
-    Failed,
-    Uncertain,
-    Stopped,
-}
-pub type SaveFuture<'a> = Pin<Box<dyn Future<Output = Result<(), SaveError>> + Send + 'a>>;
-pub trait Persistence: Send + Sync + 'static {
-    fn save<'a>(&'a self, id: &'a str, room: &'a RoomData, deadline: Instant) -> SaveFuture<'a>;
-    fn diagnostics(&self) -> Option<StorageStatus> {
-        None
-    }
-}
-#[derive(serde::Serialize)]
-pub struct StorageStatus {
-    accepting: bool,
-    needs_restart: bool,
-    queued: usize,
-    queue_capacity: usize,
-    committed: u64,
-    rejected: u64,
-    uncertain: u64,
-}
 #[derive(Default)]
 struct Counters {
     needs_restart: AtomicBool,

@@ -1,6 +1,6 @@
 use crate::{
     model::{now, Receipt, Request, RoomData, Snapshot, MAX_SAFE_ID, RECEIPTS},
-    storage::{Persistence, SaveError},
+    ports::{Persistence, SaveError},
 };
 use serde::Serialize;
 use std::{
@@ -199,7 +199,7 @@ async fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::SaveFuture;
+    use crate::ports::SaveFuture;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use tokio::sync::Notify;
     struct TestStore {
@@ -252,6 +252,46 @@ mod tests {
             command,
         }
     }
+    struct RejectedStore(SaveError);
+    impl Persistence for RejectedStore {
+        fn save<'a>(
+            &'a self,
+            _id: &'a str,
+            _room: &'a RoomData,
+            _deadline: Instant,
+        ) -> SaveFuture<'a> {
+            Box::pin(async move { Err(self.0) })
+        }
+    }
+
+    #[tokio::test]
+    async fn persistence_port_errors_preserve_ack_codes_and_committed_revision() {
+        for (error, expected) in [
+            (SaveError::Busy, "busy"),
+            (SaveError::Failed, "storage"),
+            (SaveError::Uncertain, "uncertain"),
+            (SaveError::Stopped, "uncertain"),
+        ] {
+            let room = RoomHandle::spawn(
+                "room-one-123".into(),
+                RoomData::default(),
+                Arc::new(RejectedStore(error)),
+            );
+            let ack = room
+                .command(request(
+                    "request-one",
+                    0,
+                    crate::model::Command::Add { text: "pending".into() },
+                ))
+                .await;
+            assert_eq!(ack.error_code, Some(expected));
+            assert!(!ack.ok);
+            assert_eq!(ack.revision, 0);
+            assert!(room.snapshot.borrow().cards.is_empty());
+            assert_eq!(room.snapshot.borrow().revision, 0);
+        }
+    }
+
     #[tokio::test]
     async fn uncertain_storage_blocks_further_mutations_until_restart() {
         let store = TestStore::new(false);

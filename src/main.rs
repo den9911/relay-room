@@ -1,5 +1,7 @@
 #[path = "domain/model.rs"]
 mod model;
+#[path = "application/ports.rs"]
+mod ports;
 #[path = "application/room.rs"]
 mod room;
 #[path = "infrastructure/startup.rs"]
@@ -20,6 +22,7 @@ use axum::{
 };
 use futures_util::{stream::SplitSink, SinkExt, StreamExt};
 use model::{valid_id, Request, RoomData, Snapshot};
+use ports::Persistence;
 use room::RoomHandle;
 use std::{
     collections::HashMap,
@@ -27,7 +30,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-use storage::{Persistence, Store};
+use storage::Store;
 use tokio::sync::{broadcast, Mutex, OwnedSemaphorePermit, Semaphore};
 
 #[derive(Clone)]
