@@ -1,6 +1,10 @@
+#[path = "domain/model.rs"]
 mod model;
+#[path = "application/room.rs"]
 mod room;
+#[path = "infrastructure/startup.rs"]
 mod startup;
+#[path = "infrastructure/storage.rs"]
 mod storage;
 
 use anyhow::Result;
